@@ -2,163 +2,191 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <title>Галактика</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #04030a; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #04030a; touch-action: none; }
     canvas { display: block; }
     #hud {
       position: fixed; left: 16px; right: 16px; bottom: 20px;
       text-align: center; color: #d8d4f2; font: 14px/1.4 system-ui, sans-serif;
-      pointer-events: none; opacity: .9;
+      pointer-events: none; opacity: .92;
     }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
-      }
-    }
-  </script>
 </head>
 <body>
-  <div id="hud">Загружаю фразы…</div>
+  <div id="hud">1/3 Загружаю phrases.json…</div>
   <script type="module">
     const hud = document.getElementById('hud');
-    const showErr = (e) => { hud.textContent = `Ошибка: ${e?.message || e}`; };
-    addEventListener('error', (e) => showErr(e.error || e.message));
-    addEventListener('unhandledrejection', (e) => showErr(e.reason));
-
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
     const HER_NAME = 'Аня';
 
-    const res = await fetch(`./phrases.json?v=${Date.now()}`);
-    if (!res.ok) throw new Error(`phrases.json HTTP ${res.status}`);
-    const phrases = await res.json();
+    try {
+      const res = await fetch(`./phrases.json?v=${Date.now()}`);
+      if (!res.ok) throw new Error(`phrases.json HTTP ${res.status}`);
+      const phrases = await res.json();
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 120);
-    camera.position.set(0, 10.5, innerWidth < 600 ? 19 : 13);
+      hud.textContent = `2/3 Фраз: ${phrases.length}, гружу 3D…`;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight);
-    document.body.appendChild(renderer.domElement);
+      const sources = [
+        'https://jsdelivr.net',
+        'https://unpkg.com',
+        'https://esm.sh'
+      ];
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.minDistance = 6;
-    controls.maxDistance = 28;
-
-    function makeTextSprite(text, { size = 36, color = '#ffffff', glow = '#ff7ad9' } = {}) {
-      const c = document.createElement('canvas');
-      const ctx = c.getContext('2d');
-      const font = `600 ${size}px system-ui, "Noto Sans", sans-serif`;
-      ctx.font = font;
-      c.width = Math.ceil(ctx.measureText(text).width + 48);
-      c.height = Math.ceil(size * 1.9);
-
-      ctx.font = font;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = glow;
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = color;
-      ctx.fillText(text, c.width / 2, c.height / 2);
-
-      const tex = new THREE.CanvasTexture(c);
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-      const sp = new THREE.Sprite(mat);
-      sp.scale.set(c.width / 110, c.height / 110, 1);
-      return sp;
-    }
-
-    const galaxy = new THREE.Group();
-    scene.add(galaxy);
-    galaxy.add(makeTextSprite(HER_NAME, { size: 78, color: '#fff7e8', glow: '#ff9ad5' }));
-
-    const starsCount = 2200;
-    const pos = new Float32Array(starsCount * 3);
-    const col = new Float32Array(starsCount * 3);
-    const inner = new THREE.Color('#ffd6ef');
-    const outer = new THREE.Color('#6ea8ff');
-
-    for (let i = 0; i < starsCount; i++) {
-      const r = 0.8 + Math.pow(Math.random(), 0.85) * 6.4;
-      const arm = (i % 4) * (Math.PI / 2);
-      const angle = arm + r * 0.72 + (Math.random() - 0.5) * 0.5;
-      pos[i * 3] = Math.cos(angle) * r;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * (1.2 / (1 + r * 0.25));
-      pos[i * 3 + 2] = Math.sin(angle) * r;
-
-      const c = inner.clone().lerp(outer, r / 7.2);
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    galaxy.add(new THREE.Points(geo, new THREE.PointsMaterial({
-      size: 0.08, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false
-    })));
-
-    const clickable = [];
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    const list = phrases.slice(0, 100);
-
-    list.forEach((item, i) => {
-      const t = (i + 0.5) / list.length;
-      const r = 1.8 + Math.sqrt(t) * 4.8;
-      const angle = i * golden;
-      const y = (t - 0.5) * 3.4;
-
-      const sp = makeTextSprite(item.text, { size: 36 });
-      sp.scale.multiplyScalar(0.72);
-      sp.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
-      sp.userData = item;
-      galaxy.add(sp);
-      clickable.push(sp);
-    });
-
-    hud.textContent = `Загружено: ${phrases.length} · В сцене: ${clickable.length}`;
-
-    const ray = new THREE.Raycaster();
-    const ptr = new THREE.Vector2();
-    addEventListener('pointerdown', (e) => {
-      ptr.x = (e.clientX / innerWidth) * 2 - 1;
-      ptr.y = -(e.clientY / innerHeight) * 2 + 1;
-      ray.setFromCamera(ptr, camera);
-      const hit = ray.intersectObjects(clickable)[0];
-      if (hit) {
-        const { country, lang, text } = hit.object.userData;
-        hud.textContent = `${text} — ${country} (${lang})`;
+      let THREE = null;
+      for (const url of sources) {
+        try {
+          THREE = await Promise.race([
+            import(url),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))
+          ]);
+          break;
+        } catch {}
       }
-    });
+      if (!THREE) throw new Error('CDN с Three.js не ответил');
 
-    addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
+      hud.textContent = '3/3 Собираю галактику…';
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 120);
+      camera.position.set(0, 10.5, innerWidth < 600 ? 19 : 13);
+      camera.lookAt(0, 0, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.setSize(innerWidth, innerHeight);
-    });
+      document.body.appendChild(renderer.domElement);
 
-    const tmp = new THREE.Vector3();
-    function tick() {
-      requestAnimationFrame(tick);
-      galaxy.rotation.y += 0.0014;
-      for (const sp of clickable) {
-        sp.getWorldPosition(tmp);
-        const d = tmp.distanceTo(camera.position);
-        sp.material.opacity = THREE.MathUtils.clamp(1.35 - d / 24, 0.22, 0.96);
+      function makeTextSprite(text, { size = 34, color = '#ffffff', glow = '#ff7ad9' } = {}) {
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d');
+        const font = `600 ${size}px system-ui, "Noto Sans", sans-serif`;
+        ctx.font = font;
+        c.width = Math.ceil(ctx.measureText(text).width + 44);
+        c.height = Math.ceil(size * 1.85);
+
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = color;
+        ctx.fillText(text, c.width / 2, c.height / 2);
+
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+        const sp = new THREE.Sprite(mat);
+        sp.scale.set(c.width / 115, c.height / 115, 1);
+        return sp;
       }
-      controls.update();
-      renderer.render(scene, camera);
+
+      const galaxy = new THREE.Group();
+      scene.add(galaxy);
+      galaxy.add(makeTextSprite(HER_NAME, { size: 76, color: '#fff7e8', glow: '#ff9ad5' }));
+
+      const starsCount = 2000;
+      const pos = new Float32Array(starsCount * 3);
+      const col = new Float32Array(starsCount * 3);
+      const inner = new THREE.Color('#ffd6ef');
+      const outer = new THREE.Color('#6ea8ff');
+
+      for (let i = 0; i < starsCount; i++) {
+        const r = 0.8 + Math.pow(Math.random(), 0.85) * 6.4;
+        const arm = (i % 4) * (Math.PI / 2);
+        const angle = arm + r * 0.72 + (Math.random() - 0.5) * 0.5;
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * (1.2 / (1 + r * 0.25));
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        const c = inner.clone().lerp(outer, r / 7.2);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      galaxy.add(new THREE.Points(geo, new THREE.PointsMaterial({
+        size: 0.08, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false
+      })));
+
+      const clickable = [];
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      const list = phrases.slice(0, 100);
+
+      list.forEach((item, i) => {
+        const t = (i + 0.5) / list.length;
+        const r = 1.8 + Math.sqrt(t) * 4.8;
+        const angle = i * golden;
+        const y = (t - 0.5) * 3.4;
+
+        const sp = makeTextSprite(item.text);
+        sp.scale.multiplyScalar(0.72);
+        sp.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+        sp.userData = item;
+        galaxy.add(sp);
+        clickable.push(sp);
+      });
+
+      hud.textContent = `Загружено: ${phrases.length} · В сцене: ${clickable.length}`;
+
+      let dragging = false, moved = false, lastX = 0, lastY = 0;
+      const ray = new THREE.Raycaster();
+      const ptr = new THREE.Vector2();
+
+      addEventListener('pointerdown', (e) => {
+        dragging = true;
+        moved = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+        galaxy.rotation.y += dx * 0.006;
+        galaxy.rotation.x = THREE.MathUtils.clamp(galaxy.rotation.x + dy * 0.004, -0.9, 0.9);
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+
+      addEventListener('pointerup', (e) => {
+        dragging = false;
+        if (moved) return;
+        ptr.x = (e.clientX / innerWidth) * 2 - 1;
+        ptr.y = -(e.clientY / innerHeight) * 2 + 1;
+        ray.setFromCamera(ptr, camera);
+        const hit = ray.intersectObjects(clickable)[0];
+        if (hit) {
+          const { country, lang, text } = hit.object.userData;
+          hud.textContent = `${text} — ${country} (${lang})`;
+        }
+      });
+
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+
+      const tmp = new THREE.Vector3();
+      function tick() {
+        requestAnimationFrame(tick);
+        if (!dragging) galaxy.rotation.y += 0.0014;
+        for (const sp of clickable) {
+          sp.getWorldPosition(tmp);
+          const d = tmp.distanceTo(camera.position);
+          sp.material.opacity = THREE.MathUtils.clamp(1.35 - d / 24, 0.22, 0.96);
+        }
+        renderer.render(scene, camera);
+      }
+      tick();
+    } catch (err) {
+      hud.textContent = `Ошибка: ${err?.message || err}`;
     }
-    tick();
   </script>
 </body>
 </html>
