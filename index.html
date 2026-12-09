@@ -16,30 +16,28 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
       }
     }
   </script>
 </head>
 <body>
-  <div id="hud">Загрузка…</div>
+  <div id="hud">Загружаю фразы…</div>
   <script type="module">
+    const hud = document.getElementById('hud');
+    const showErr = (e) => { hud.textContent = `Ошибка: ${e?.message || e}`; };
+    addEventListener('error', (e) => showErr(e.error || e.message));
+    addEventListener('unhandledrejection', (e) => showErr(e.reason));
+
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    const HER_NAME = 'Сашуля';
-    const hud = document.getElementById('hud');
+    const HER_NAME = 'Аня';
 
-    let phrases = [];
-    try {
-      const res = await fetch(`./phrases.json?v=${Date.now()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      phrases = await res.json();
-    } catch (err) {
-      hud.textContent = `Ошибка phrases.json: ${err.message}`;
-      throw err;
-    }
+    const res = await fetch(`./phrases.json?v=${Date.now()}`);
+    if (!res.ok) throw new Error(`phrases.json HTTP ${res.status}`);
+    const phrases = await res.json();
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 120);
@@ -67,7 +65,7 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = glow;
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = 16;
       ctx.fillStyle = color;
       ctx.fillText(text, c.width / 2, c.height / 2);
 
@@ -82,7 +80,7 @@
     scene.add(galaxy);
     galaxy.add(makeTextSprite(HER_NAME, { size: 78, color: '#fff7e8', glow: '#ff9ad5' }));
 
-    const starsCount = 2400;
+    const starsCount = 2200;
     const pos = new Float32Array(starsCount * 3);
     const col = new Float32Array(starsCount * 3);
     const inner = new THREE.Color('#ffd6ef');
