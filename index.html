@@ -2,209 +2,149 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Галактика</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Галактика «Я тебя люблю»</title>
   <style>
     html, body {
       margin: 0;
       height: 100%;
       overflow: hidden;
-      background: #05040d;
-      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 45%, #191338 0%, #070713 55%, #020206 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
     }
-    canvas { display: block; }
-
-    #hud {
-      position: fixed;
-      left: 16px;
-      right: 16px;
-      bottom: 20px;
-      text-align: center;
-      color: #d8d4f2;
-      font: 14px/1.4 system-ui, -apple-system, sans-serif;
-      pointer-events: none;
-      opacity: .92;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
-
-    .panel {
-      pointer-events: auto;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: 16px;
-      background: rgba(16, 13, 36, 0.72);
-      border: 1px solid rgba(216, 212, 242, 0.2);
-      backdrop-filter: blur(10px);
-    }
-
-    button, input[type="date"] {
-      appearance: none;
-      border: 1px solid rgba(216, 212, 242, 0.28);
-      background: rgba(255, 255, 255, 0.08);
-      color: #f3f0ff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font: inherit;
-      cursor: pointer;
-    }
-
-    button:active { transform: scale(0.97); }
-    #dateLabel { font-size: 13px; opacity: .85; }
   </style>
-
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com",
-      "three/addons/": "https://unpkg.com"
-    }
-  }
-  </script>
 </head>
 <body>
-  <div id="hud">
-    <div id="status">Крути галактику пальцем или нажимай кнопки</div>
-    <div class="panel">
-      <button id="goBtn" type="button">Перейди</button>
-      <button id="tapBtn" type="button">Нажми</button>
-      <label id="dateLabel">
-        Выбери дату
-        <input id="dateInput" type="date" />
-      </label>
-    </div>
-  </div>
+  <canvas id="c"></canvas>
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  <script>
+    const PHRASES = [
+      ["Я тебя люблю", "Русский"], ["I love you", "English"], ["Je t'aime", "Français"],
+      ["Te amo", "Español"], ["Ti amo", "Italiano"], ["Ich liebe dich", "Deutsch"],
+      ["Eu te amo", "Português"], ["Ik hou van jou", "Nederlands"], ["Jag älskar dig", "Svenska"],
+      ["Jeg elsker dig", "Dansk"], ["Jeg elsker deg", "Norsk"], ["Rakastan sinua", "Suomi"],
+      ["Kocham cię", "Polski"], ["Miluji tě", "Čeština"], ["Ľúbim ťa", "Slovenčina"],
+      ["Szeretlek", "Magyar"], ["Te iubesc", "Română"], ["Обичам те", "Български"],
+      ["Я тебе кохаю", "Українська"], ["Я цябе кахаю", "Беларуская"], ["Volim te", "Srpski / Hrvatski"],
+      ["Ljubim te", "Slovenščina"], ["Të dua", "Shqip"], ["Σ' αγαπώ", "Ελληνικά"],
+      ["Seni seviyorum", "Türkçe"], ["أحبك", "العربية"], ["אני אוהב אותך", "עברית"],
+      ["دوستت دارم", "فارسی"], ["मैं तुमसे प्यार करता हूँ", "हिन्दी"], ["আমি তোমায় ভালোবাসি", "বাংলা"],
+      ["నేను నిన్ను ప్రేమిస్తున్నాను", "తెలుగు"], ["நான் உன்னை காதலிக்கிறேன்", "தமிழ்"],
+      ["میں تم سے پیار کرتا ہوں", "اردو"], ["我爱你", "中文"], ["愛してる", "日本語"],
+      ["사랑해", "한국어"], ["Anh yêu em", "Tiếng Việt"], ["ฉันรักคุณ", "ไทย"],
+      ["Aku cinta kamu", "Bahasa Indonesia"], ["Saya cintakan awak", "Bahasa Melayu"],
+      ["Mahal kita", "Tagalog"], ["Nakupenda", "Kiswahili"], ["Ngiyakuthanda", "isiZulu"],
+      ["Ek het jou lief", "Afrikaans"], ["Ég elska þig", "Íslenska"], ["Tá grá agam duit", "Gaeilge"],
+      ["Rwy'n dy garu di", "Cymraeg"], ["Maite zaitut", "Euskara"], ["T'estimo", "Català"],
+      ["Es tevi mīlu", "Latviešu"], ["Aš tave myliu", "Lietuvių"], ["Ma armastan sind", "Eesti"],
+      ["მიყვარხარ", "ქართული"], ["Ես քեզ սիրում եմ", "Հայերեն"], ["Mən səni sevirəm", "Azərbaycan"],
+      ["Мен сені жақсы көремін", "Қазақша"], ["Men seni sevaman", "Oʻzbekcha"],
+      ["Би чамд хайртай", "Монгол"], ["Aloha wau iā ʻoe", "ʻŌlelo Hawaiʻi"], ["Aroha ahau ki a koe", "Te Reo Māori"]
+    ];
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0, 4.2, 8.5);
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    document.body.appendChild(renderer.domElement);
+    let w = 0, h = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.width = Math.floor(innerWidth * dpr);
+      h = canvas.height = Math.floor(innerHeight * dpr);
+    }
+    addEventListener("resize", resize);
+    resize();
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
+    const stars = Array.from({ length: 240 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.6 + Math.random() * 1.5,
+      a: 0.25 + Math.random() * 0.7
+    }));
 
-    const count = 9000;
-    const branches = 4;
-    const radius = 6.5;
-
-    const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-
-    const material = new THREE.PointsMaterial({
-      size: 0.045,
-      sizeAttenuation: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexColors: true
+    const items = PHRASES.map(([text], i) => {
+      const arm = i % 4;
+      const t = (i + 1) / PHRASES.length;
+      return {
+        text,
+        angle: arm * (Math.PI / 2) + t * 5.2,
+        radius: 65 + t * 340,
+        yOff: (Math.random() - 0.5) * 44,
+        hue: 315 + (i * 11) % 95
+      };
     });
 
-    function seededRandom(seed) {
-      let s = seed % 2147483647;
-      if (s <= 0) s += 2147483646;
-      return () => (s = (s * 16807) % 2147483647) / 2147483647;
-    }
+    let rotY = 0, tilt = 0.52, vel = 0.0022, dragging = false, lastX = 0, lastY = 0;
+    addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    addEventListener("pointerup", () => { dragging = false; });
+    addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      rotY += dx * 0.006;
+      vel = dx * 0.0004;
+      tilt = Math.max(0.22, Math.min(1.15, tilt + dy * 0.003));
+    });
 
-    function buildGalaxy(seed = 1402, innerHex = '#ff8fd8', outerHex = '#5f7cff') {
-      const rand = seededRandom(seed);
-      const inner = new THREE.Color(innerHex);
-      const outer = new THREE.Color(outerHex);
+    function frame() {
+      ctx.clearRect(0, 0, w, h);
 
-      for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        const r = rand() * radius;
-        const spin = r * 1.15;
-        const branch = ((i % branches) / branches) * Math.PI * 2;
-
-        const spread = 0.35 + r * 0.1;
-        positions[i3] = Math.cos(branch + spin) * r + (rand() - 0.5) * spread;
-        positions[i3 + 1] = (rand() - 0.5) * (0.28 + r * 0.04);
-        positions[i3 + 2] = Math.sin(branch + spin) * r + (rand() - 0.5) * spread;
-
-        const c = inner.clone().lerp(outer, r / radius);
-        colors[i3] = c.r;
-        colors[i3 + 1] = c.g;
-        colors[i3 + 2] = c.b;
+      for (const s of stars) {
+        ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r * dpr, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const cx = w / 2, cy = h / 2;
+      const glow = ctx.createRadialGradient(cx, cy, 4 * dpr, cx, cy, 130 * dpr);
+      glow.addColorStop(0, "rgba(255,220,245,.95)");
+      glow.addColorStop(0.35, "rgba(255,115,195,.32)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 130 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (!dragging) {
+        rotY += vel;
+        vel = vel * 0.96 + 0.0022 * 0.04;
+      }
+
+      const scaleBase = Math.min(w, h) / (860 * dpr);
+      const projected = items.map(it => {
+        const a = it.angle + rotY;
+        const x = Math.cos(a) * it.radius;
+        const z = Math.sin(a) * it.radius;
+        const y = it.yOff + z * Math.sin(tilt);
+        const depth = z * Math.cos(tilt) + 520;
+        const p = 520 / Math.max(140, depth);
+        return {
+          ...it,
+          sx: cx + x * p * scaleBase * dpr,
+          sy: cy + y * p * scaleBase * dpr,
+          p
+        };
+      }).sort((a, b) => a.p - b.p);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const it of projected) {
+        const size = Math.max(10, Math.round(14 * it.p)) * dpr;
+        ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.fillStyle = `hsla(${it.hue}, 95%, 82%, ${Math.min(1, 0.25 + it.p * 0.65)})`;
+        ctx.fillText(it.text, it.sx, it.sy);
+      }
+
+      requestAnimationFrame(frame);
     }
-
-    buildGalaxy();
-    const points = new THREE.Points(geometry, material);
-    scene.add(points);
-
-    const statusEl = document.getElementById('status');
-    const views = [
-      { pos: [0, 4.2, 8.5], text: 'Общий вид галактики' },
-      { pos: [0, 9.5, 0.2], text: 'Вид сверху на спираль' },
-      { pos: [2.2, 0.9, 3.1], text: 'Ближе к центру' }
-    ];
-    let viewIndex = 0;
-    let targetPos = new THREE.Vector3(...views[0].pos);
-    let boost = 0;
-
-    document.getElementById('goBtn').addEventListener('click', () => {
-      viewIndex = (viewIndex + 1) % views.length;
-      targetPos.set(...views[viewIndex].pos);
-      statusEl.textContent = views[viewIndex].text;
-    });
-
-    const notes = [
-      'Эта галактика крутится для тебя',
-      'Каждая звезда — отдельное воспоминание',
-      'Попробуй выбрать вашу дату'
-    ];
-    let tapCount = 0;
-
-    document.getElementById('tapBtn').addEventListener('click', () => {
-      boost = 0.06;
-      statusEl.textContent = notes[tapCount % notes.length];
-      tapCount += 1;
-    });
-
-    document.getElementById('dateInput').addEventListener('change', (e) => {
-      const value = e.target.value;
-      if (!value) return;
-      const numericSeed = Number(value.replaceAll('-', ''));
-      const hue = (numericSeed % 360) / 360;
-      const inner = new THREE.Color().setHSL(hue, 0.85, 0.72);
-      const outer = new THREE.Color().setHSL((hue + 0.35) % 1, 0.8, 0.62);
-      buildGalaxy(numericSeed, `#${inner.getHexString()}`, `#${outer.getHexString()}`);
-      statusEl.textContent = `Небо для даты ${value}`;
-    });
-
-    addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth, innerHeight);
-    });
-
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = clock.getDelta();
-      points.rotation.y += dt * (0.14 + boost * 8);
-      boost *= 0.94;
-      camera.position.lerp(targetPos, 0.04);
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
+    frame();
   </script>
 </body>
 </html>
